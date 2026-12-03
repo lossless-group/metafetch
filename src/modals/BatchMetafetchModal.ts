@@ -273,7 +273,7 @@ export class BatchMetafetchModal extends Modal {
       this.options[otherOption] = true;
       
       // Update the UI to reflect the change
-      const otherCheckbox = document.querySelector(`input[type="checkbox"][data-option="${otherOption}"]`) as HTMLInputElement;
+      const otherCheckbox = activeDocument.querySelector(`input[type="checkbox"][data-option="${otherOption}"]`) as HTMLInputElement;
       if (otherCheckbox) {
         otherCheckbox.checked = true;
       }

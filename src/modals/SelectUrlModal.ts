@@ -39,7 +39,7 @@ export class SelectUrlModal extends Modal {
 
     if (this.urls.length === 0) {
       contentEl.createEl('p', {
-        text: 'No http(s) URL found in this note\'s frontmatter. Add one under any property name, such as arxiv, doi, or techcrunch, and run this again.',
+        text: 'No web link found in this note\'s frontmatter. Add one under any property name, such as arxiv, doi, or techcrunch, and run this again.',
       });
       new Setting(contentEl).addButton((btn) =>
         btn.setButtonText('Close').onClick(() => this.close())

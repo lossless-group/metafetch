@@ -14,7 +14,13 @@ We manage our site-wide content in Obsidian. Our toolkit section reviews applica
 
 It works the same way for notes about papers, articles, and companies. Fetch once, and Bases, Dataview, or your published site can show the source properly.
 
-## What's new in 0.2.0
+## What's new in 0.4.0
+
+**Metafetch looks up your books.** Run **Fetch book reference details for frontmatter** on a book note, and its ISBNs, publisher, year, cover, and Open Library and Goodreads links come from a real catalogue. No key and no `url` needed.
+
+Full notes: [0.4.0](changelog/releases/0.4.0.md), [0.3.0](changelog/releases/0.3.0.md) (website screenshots), [0.2.0](changelog/releases/0.2.0.md)
+
+## What it does
 
 - **The share image comes through.** Direct Fetch finds it in `og:image` (including its `:url` and `:secure_url` forms), `twitter:image`, schema.org microdata, `<link rel="image_src">`, and JSON-LD. It reads tags however the page writes them.
 - **Nothing gets erased.** If a page has no image, title, or description, your note keeps the one it had.
@@ -24,9 +30,8 @@ It works the same way for notes about papers, articles, and companies. Fetch onc
 - **Funding rounds in the note.** **Fetch via Fireround** writes a company's rounds under `## Fundraising History` as a `json` block, exactly as they arrived, and keeps them out of your frontmatter.
 - **Any data API, for what a page doesn't say.** `from: [direct, firecrawl]` falls back to Firecrawl when a site refuses a plain fetch, and Firecrawl Branding adds colours and fonts. One Firecrawl key covers all of it, and any other JSON API is a recipe file, with its own command if you want one.
 - **Any model, for the fields a page can't fill.** Mark a profile field `from: [model]` and Claude, OpenAI, TrustedRouter, a local LM Studio, or any API you describe in a recipe file fills it from the page's text. Keys stay in Obsidian's keychain.
+- **Screenshots of a website,** saved in your vault and added under `## Screenshots`.
 - **Searchable settings** on Obsidian 1.13's settings API.
-
-Full notes: [changelog/releases/0.2.0.md](changelog/releases/0.2.0.md).
 
 ## Commands
 

@@ -217,7 +217,7 @@ export class MetafetchModal extends Modal {
       this.options[otherOption] = true;
       
       // Update the UI to reflect the change
-      const otherCheckbox = document.getElementById(otherOption) as HTMLInputElement;
+      const otherCheckbox = activeDocument.getElementById(otherOption) as HTMLInputElement;
       if (otherCheckbox) {
         otherCheckbox.checked = true;
       }
