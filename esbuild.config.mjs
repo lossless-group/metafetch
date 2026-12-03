@@ -4,7 +4,6 @@ import { builtinModules as builtins } from 'node:module';
 
 const banner = `/*
  * Metafetch
- * Generated: ${new Date().toISOString()}
  * Build: ${process.env.NODE_ENV || 'master'}
  */`;
 
