@@ -26,7 +26,7 @@ import type { OpenGraphData } from '../types/open-graph-service';
 import { isSocialPlatform, type SocialChoice, type SocialPlatform } from './socialLinks';
 
 /** The direct-fetch values a `page:` field can take. */
-export const PAGE_VALUES = ['title', 'description', 'image', 'favicon', 'site_name', 'type', 'authors', 'published'] as const;
+export const PAGE_VALUES = ['title', 'description', 'image', 'favicon', 'site_name', 'type', 'authors', 'published', 'feed'] as const;
 export type PageValue = typeof PAGE_VALUES[number];
 
 const isPageValue = (v: unknown): v is PageValue => typeof v === 'string' && (PAGE_VALUES as readonly string[]).includes(v);
@@ -276,6 +276,7 @@ function pageValue(data: OpenGraphData, page: PageValue): unknown {
     case 'type': return data.type;
     case 'authors': return data.authors;
     case 'published': return data.published;
+    case 'feed': return data.feed;
   }
 }
 
@@ -408,4 +409,9 @@ export function acceptModelValue(field: ProfileField, value: unknown): unknown {
 /** Does any empty field need the site's social links (and so its homepage)? */
 export function needsSocials(profile: FrontmatterProfile, frontmatter: Record<string, unknown>): boolean {
   return profile.fields.some(f => f.runnable && f.platform && !fieldIsSet(f, frontmatter));
+}
+
+/** Does any empty field want the site's RSS or Atom feed? */
+export function needsFeed(profile: FrontmatterProfile, frontmatter: Record<string, unknown>): boolean {
+  return profile.fields.some(f => f.runnable && f.page === 'feed' && !fieldIsSet(f, frontmatter));
 }

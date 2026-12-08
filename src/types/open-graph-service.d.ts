@@ -28,6 +28,8 @@ export interface OpenGraphData {
   site_name: string;
   authors?: string[];
   published?: string;
+  /** The site's RSS or Atom feed, found by feedDiscovery.ts. */
+  feed?: string;
   error?: string;
   date?: string;
   fetchDate?: string;

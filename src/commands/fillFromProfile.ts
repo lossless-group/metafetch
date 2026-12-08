@@ -10,8 +10,10 @@ import { fetchPageHtml, htmlToText, isJunkTitle, parseDirectFetchHtml, parseOrRe
 import { callData, callModel, parseRecipe, ModelCallError, type ModelRecipe, type ProviderSettings } from '../services/modelRecipes';
 import { providerSettings } from '../services/modelProviderSettings';
 import { chooseSocialLinks } from '../services/socialLinks';
+import { discoverFeed } from '../services/feedDiscovery';
 import {
   needsSocials,
+  needsFeed,
   parseProfile,
   planFill,
   resolveProfiles,
@@ -185,21 +187,40 @@ export async function fillNoteWithProfile(app: App, options: FillOptions, file: 
   }
 
   let socials = null;
-  if (needsSocials(profile, fm)) {
+  const wantsSocials = needsSocials(profile, fm);
+  // A feed is only looked for when the page itself was readable: a site that
+  // blocks the page will block its feed paths too.
+  const wantsFeed = !!page && needsFeed(profile, fm);
+  if (wantsSocials || wantsFeed) {
     const root = siteRoot(url);
     // The note's own page, when it was readable and not a bot-check page.
     const pageHtml = page && 'html' in pageFetch ? pageFetch.html : null;
-    let rootHtml: string | null = null;
+    // The homepage itself, only when it was really served.
+    let homeHtml: string | null = null;
     if (root && sameUrl(root, url)) {
-      rootHtml = pageHtml;
+      homeHtml = pageHtml;
     } else if (root) {
       const rootFetch = await tryFetch(root);
       // A blocked homepage's links are the blocker's, not the company's.
-      if ('html' in rootFetch && !isJunkTitle(parseDirectFetchHtml(rootFetch.html, root).title)) rootHtml = rootFetch.html;
-      // A deep page the site does serve beats nothing: footers repeat site-wide.
-      else rootHtml = pageHtml;
+      if ('html' in rootFetch && !isJunkTitle(parseDirectFetchHtml(rootFetch.html, root).title)) homeHtml = rootFetch.html;
     }
-    if (rootHtml && root) socials = chooseSocialLinks(rootHtml, root, page?.site_name || undefined);
+    // A deep page the site does serve beats nothing: footers repeat site-wide.
+    const socialsHtml = homeHtml ?? pageHtml;
+    if (wantsSocials && socialsHtml && root) socials = chooseSocialLinks(socialsHtml, root, page?.site_name || undefined);
+
+    if (wantsFeed && page) {
+      const found = await discoverFeed({
+        pageUrl: url,
+        pageHtml,
+        homeUrl: root,
+        homeHtml,
+        fetchText: async (u) => {
+          const r = await tryFetch(u);
+          return 'html' in r ? r.html : null;
+        },
+      });
+      if (found.url) page = { ...page, feed: found.url };
+    }
   }
   pending.hide();
 
