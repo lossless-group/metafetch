@@ -29,3 +29,4 @@ styles.css
 
 # Test bundles from scripts/run-tests.mjs
 .test-build/
+.image-staging/
