@@ -113,23 +113,24 @@ describe('Fill frontmatter from folder profile', () => {
         // either, only the common feed paths are tried after that.
         assert.deepEqual(seen.slice(0, 2), ['https://tina.io/docs/intro', 'https://tina.io/']);
         assert.equal(seen.filter(u => u === 'https://tina.io/').length, 1, 'the homepage is fetched once');
-        assert.ok(seen.slice(2).every(u => /\/(feed|rss|atom|index)/.test(u)), 'only feed paths after that');
+        assert.ok(seen.slice(2).every(u => /\/(feed|rss|atom|index|changelog)/.test(u)), 'only feed paths after that');
         assert.equal(line(files['Tooling/Tina.md']!, 'og_image'), 'og_image: "https://tina.io/docs-card.png"');
         assert.equal(line(files['Tooling/Tina.md']!, 'x_url'), 'x_url: "https://x.com/tinacms"');
-        assert.equal(line(files['Tooling/Tina.md']!, 'rss_feed_url'), undefined, 'no feed found, nothing written');
+        assert.equal(line(files['Tooling/Tina.md']!, 'rss_feeds'), undefined, 'no feed found, nothing written');
     });
 
-    test('rss_feed_url: the feed the homepage declares', async () => {
+    test('rss_feeds: every feed the page and homepage declare, as a list', async () => {
         const { app, files } = makeVault({
             [`${ROOT}/tooling-socials.md`]: TOOLING_SOCIALS_PROFILE,
             'Tooling/Tina.md': '---\nurl: "https://tina.io/docs/intro"\n---\n',
         }, 'Tooling/Tina.md');
         const seen = servePages({
-            'https://tina.io/docs/intro': '<title>Docs</title>',
+            'https://tina.io/docs/intro': '<title>Docs</title><link rel="alternate" type="application/atom+xml" href="/changelog/atom.xml">',
             'https://tina.io/': TINA_HOME + '<link rel="alternate" type="application/rss+xml" href="/rss.xml">',
         });
         await fillFromProfile(app, ROOT, noPick);
-        assert.equal(line(files['Tooling/Tina.md']!, 'rss_feed_url'), 'rss_feed_url: "https://tina.io/rss.xml"');
+        const note = files['Tooling/Tina.md']!;
+        assert.match(note, /rss_feeds:\n\s+- "?https:\/\/tina\.io\/changelog\/atom\.xml"?\n\s+- "?https:\/\/tina\.io\/rss\.xml"?/);
         assert.deepEqual(seen, ['https://tina.io/docs/intro', 'https://tina.io/'], 'declared, so no probing');
     });
 

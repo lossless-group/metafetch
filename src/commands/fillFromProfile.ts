@@ -10,7 +10,7 @@ import { fetchPageHtml, htmlToText, isJunkTitle, parseDirectFetchHtml, parseOrRe
 import { callData, callModel, parseRecipe, ModelCallError, type ModelRecipe, type ProviderSettings } from '../services/modelRecipes';
 import { providerSettings } from '../services/modelProviderSettings';
 import { chooseSocialLinks } from '../services/socialLinks';
-import { discoverFeed } from '../services/feedDiscovery';
+import { discoverFeeds } from '../services/feedDiscovery';
 import {
   needsSocials,
   needsFeed,
@@ -209,7 +209,7 @@ export async function fillNoteWithProfile(app: App, options: FillOptions, file: 
     if (wantsSocials && socialsHtml && root) socials = chooseSocialLinks(socialsHtml, root, page?.site_name || undefined);
 
     if (wantsFeed && page) {
-      const found = await discoverFeed({
+      const found = await discoverFeeds({
         pageUrl: url,
         pageHtml,
         homeUrl: root,
@@ -219,7 +219,7 @@ export async function fillNoteWithProfile(app: App, options: FillOptions, file: 
           return 'html' in r ? r.html : null;
         },
       });
-      if (found.url) page = { ...page, feed: found.url };
+      if (found.urls.length) page = { ...page, feeds: found.urls };
     }
   }
   pending.hide();

@@ -1,10 +1,12 @@
-// A company's own RSS or Atom feed, for `page: feed` profile fields.
+// A company's own RSS and Atom feeds, for `page: feeds` profile fields.
 //
-// Most sites declare their feed in a <link rel="alternate"> tag, but often
-// only on the blog, not the homepage. So discovery tries, in order: the
-// note's page, the site's homepage, then a short list of common feed paths.
-// A guessed path counts only when it actually serves RSS or Atom XML, so a
-// soft 404 that returns the homepage is never written as a feed.
+// A company often has more than one stream: a blog, a changelog, release
+// notes, a status page, a podcast. So discovery collects every feed it can
+// vouch for, not just the first, in this order: feeds declared on the note's
+// page, feeds declared on the site's homepage, then common feed paths. A
+// guessed path counts only when it actually serves RSS or Atom XML, so a soft
+// 404 that returns the homepage is never written as a feed. Common paths are
+// probed only when neither page declares a feed.
 //
 // Lasso (ai-labs/lasso-agents) found feeds this way for 18 of 61 code-generator
 // tools on 2026-12-07; the same order is used here.
@@ -12,10 +14,13 @@
 import { attr, resolveAgainstBase } from './directFetchService';
 
 const FEED_TYPES = /^application\/(rss|atom|feed)\+(xml|json)$|^application\/xml$|^text\/xml$/i;
-// Comment feeds and per-tag or per-author feeds are not the company's feed.
-const NOT_MAIN_FEED = /\/comments?\/|\/(tag|category|author)\//i;
+// Comment feeds and per-tag, per-category or per-author feeds are slices of a
+// stream, not one of the company's streams.
+const NOT_A_STREAM = /\/comments?\/|\/comments?\/?$|\/(tag|tags|category|categories|author)\//i;
 
-/** Feed URLs a page declares in <link rel="alternate">, main feed first. */
+const strip = (u: string) => u.replace(/#.*$/, '').replace(/\/+$/, '');
+
+/** Feed URLs a page declares in <link rel="alternate">, in page order. */
 export function extractFeeds(html: string, baseUrl: string): string[] {
   const out: string[] = [];
   for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
@@ -25,17 +30,17 @@ export function extractFeeds(html: string, baseUrl: string): string[] {
     const href = attr(tag, 'href');
     if (!href || !rel.includes('alternate') || !FEED_TYPES.test(type.trim())) continue;
     const url = resolveAgainstBase(href, baseUrl);
-    if (!/^https?:\/\//i.test(url) || out.includes(url)) continue;
-    out.push(url);
+    if (!/^https?:\/\//i.test(url) || NOT_A_STREAM.test(url)) continue;
+    if (!out.some(u => strip(u) === strip(url))) out.push(url);
   }
-  // Keep declaration order, but move comment and tag feeds to the back.
-  return [...out.filter(u => !NOT_MAIN_FEED.test(u)), ...out.filter(u => NOT_MAIN_FEED.test(u))];
+  return out;
 }
 
 /** Paths tried, relative to the site root, when no page declares a feed. */
 export const COMMON_FEED_PATHS = [
-  '/feed', '/rss.xml', '/feed.xml', '/atom.xml', '/index.xml', '/rss',
+  '/feed', '/rss.xml', '/feed.xml', '/atom.xml', '/index.xml',
   '/blog/feed', '/blog/rss.xml', '/blog/feed.xml', '/blog/atom.xml', '/blog/index.xml',
+  '/changelog/rss.xml', '/changelog/feed', '/changelog.xml', '/changelog/atom.xml',
 ] as const;
 
 /** Does this response body look like an RSS or Atom document (not an HTML page)? */
@@ -49,18 +54,17 @@ export function looksLikeFeed(body: string): boolean {
 export type TextFetcher = (url: string) => Promise<string | null>;
 
 export interface FeedDiscovery {
-  /** The feed to write, or undefined when none was found. */
-  url: string | undefined;
-  /** Where it came from, for the report. */
-  via: 'page' | 'homepage' | 'probe' | undefined;
+  /** Every feed found, page first, then homepage, then probed paths. Empty when none. */
+  urls: string[];
+  /** Where they came from, for the report. */
+  via: Array<'page' | 'homepage' | 'probe'>;
 }
 
 /**
- * Finds the site's feed: declared on the note's page, then declared on the
- * homepage, then a verified common path. `pageHtml` and `homeHtml` are what
- * the fill command already fetched, so no page is read twice.
+ * Finds the site's feeds. `pageHtml` and `homeHtml` are what the fill command
+ * already fetched, so no page is read twice.
  */
-export async function discoverFeed(opts: {
+export async function discoverFeeds(opts: {
   pageUrl: string;
   pageHtml: string | null;
   homeUrl: string | null;
@@ -68,19 +72,34 @@ export async function discoverFeed(opts: {
   fetchText: TextFetcher;
 }): Promise<FeedDiscovery> {
   const { pageUrl, pageHtml, homeUrl, homeHtml, fetchText } = opts;
-  const onPage = pageHtml ? extractFeeds(pageHtml, pageUrl)[0] : undefined;
-  if (onPage) return { url: onPage, via: 'page' };
+  const urls: string[] = [];
+  const via: FeedDiscovery['via'] = [];
+  const add = (list: string[], from: FeedDiscovery['via'][number]) => {
+    let added = false;
+    for (const u of list) {
+      if (urls.some(x => strip(x) === strip(u))) continue;
+      urls.push(u);
+      added = true;
+    }
+    if (added && !via.includes(from)) via.push(from);
+  };
+
+  if (pageHtml) add(extractFeeds(pageHtml, pageUrl), 'page');
 
   let home = homeHtml;
-  if (!home && homeUrl && homeUrl !== pageUrl) home = await fetchText(homeUrl);
-  const onHome = home && homeUrl ? extractFeeds(home, homeUrl)[0] : undefined;
-  if (onHome) return { url: onHome, via: 'homepage' };
+  if (!home && homeUrl && strip(homeUrl) !== strip(pageUrl)) home = await fetchText(homeUrl);
+  if (home && homeUrl) add(extractFeeds(home, homeUrl), 'homepage');
 
-  if (!homeUrl) return { url: undefined, via: undefined };
-  for (const path of COMMON_FEED_PATHS) {
-    const candidate = resolveAgainstBase(path, homeUrl);
-    const body = await fetchText(candidate);
-    if (body && looksLikeFeed(body)) return { url: candidate, via: 'probe' };
+  // Declared feeds are the site's own word; guessing paths on top of them
+  // would mostly find the same streams under other names.
+  if (urls.length === 0 && homeUrl) {
+    const found: string[] = [];
+    for (const path of COMMON_FEED_PATHS) {
+      const candidate = resolveAgainstBase(path, homeUrl);
+      const body = await fetchText(candidate);
+      if (body && looksLikeFeed(body)) found.push(candidate);
+    }
+    add(found, 'probe');
   }
-  return { url: undefined, via: undefined };
+  return { urls, via };
 }

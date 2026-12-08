@@ -1,22 +1,24 @@
-// Feed discovery: declared feeds on the page, then the homepage, then a
-// common path that really serves RSS or Atom.
+// Feed discovery: every feed the page and homepage declare (a blog and a
+// changelog are often separate streams), else every common path that really
+// serves RSS or Atom.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractFeeds, looksLikeFeed, discoverFeed } from '../src/services/feedDiscovery';
+import { extractFeeds, looksLikeFeed, discoverFeeds } from '../src/services/feedDiscovery';
 
 const RSS = '<?xml version="1.0"?><rss version="2.0"><channel><title>x</title></channel></rss>';
 const ATOM = '<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>x</title></feed>';
+const link = (href: string, type = 'application/rss+xml') => `<link rel="alternate" type="${type}" href="${href}">`;
 
 describe('extractFeeds', () => {
-    test('reads rel=alternate RSS and Atom links, resolved against the page', () => {
-        const html = '<head><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml"><link rel="alternate" type="application/atom+xml" href="https://acme.com/atom.xml"></head>';
-        assert.deepEqual(extractFeeds(html, 'https://acme.com/'), ['https://acme.com/blog/rss.xml', 'https://acme.com/atom.xml']);
+    test('reads every RSS and Atom link, resolved against the page', () => {
+        const html = `<head>${link('/blog/rss.xml')}${link('https://acme.com/changelog/atom.xml', 'application/atom+xml')}</head>`;
+        assert.deepEqual(extractFeeds(html, 'https://acme.com/'), ['https://acme.com/blog/rss.xml', 'https://acme.com/changelog/atom.xml']);
     });
 
-    test('ignores stylesheets, hreflang alternates, and puts comment feeds last', () => {
-        const html = '<link rel="stylesheet" href="/a.css"><link rel="alternate" hreflang="de" href="/de"><link rel="alternate" type="application/rss+xml" href="/comments/feed"><link rel="alternate" type="application/rss+xml" href="/feed">';
-        assert.deepEqual(extractFeeds(html, 'https://acme.com/'), ['https://acme.com/feed', 'https://acme.com/comments/feed']);
+    test('leaves out stylesheets, hreflang alternates, comment and tag feeds, and duplicates', () => {
+        const html = `<link rel="stylesheet" href="/a.css"><link rel="alternate" hreflang="de" href="/de">${link('/comments/feed')}${link('/tag/ai/feed')}${link('/feed')}${link('/feed/')}`;
+        assert.deepEqual(extractFeeds(html, 'https://acme.com/'), ['https://acme.com/feed']);
     });
 });
 
@@ -28,34 +30,34 @@ describe('looksLikeFeed', () => {
     });
 });
 
-describe('discoverFeed', () => {
-    test('a feed declared on the page wins, with no fetches', async () => {
-        const r = await discoverFeed({
-            pageUrl: 'https://acme.com/', pageHtml: '<link rel="alternate" type="application/rss+xml" href="/feed">',
-            homeUrl: 'https://acme.com/', homeHtml: null,
+describe('discoverFeeds', () => {
+    test('declared feeds from the page and the homepage are merged, with no probing', async () => {
+        const r = await discoverFeeds({
+            pageUrl: 'https://acme.com/blog', pageHtml: link('/blog/rss.xml'),
+            homeUrl: 'https://acme.com/', homeHtml: link('/blog/rss.xml') + link('/changelog/rss.xml'),
             fetchText: async () => { throw new Error('should not fetch'); },
         });
-        assert.deepEqual(r, { url: 'https://acme.com/feed', via: 'page' });
+        assert.deepEqual(r.urls, ['https://acme.com/blog/rss.xml', 'https://acme.com/changelog/rss.xml']);
+        assert.deepEqual(r.via, ['page', 'homepage']);
     });
 
-    test('falls back to the homepage, then to a probed path that serves XML', async () => {
-        const fetched: string[] = [];
-        const r = await discoverFeed({
-            pageUrl: 'https://acme.com/product', pageHtml: '<html></html>',
+    test('with nothing declared, every probed path that serves XML is kept', async () => {
+        const r = await discoverFeeds({
+            pageUrl: 'https://acme.com/', pageHtml: '<html></html>',
             homeUrl: 'https://acme.com/', homeHtml: '<html></html>',
             fetchText: async (u) => {
-                fetched.push(u);
                 if (u === 'https://acme.com/feed') return '<!doctype html><html>home</html>';
                 if (u === 'https://acme.com/blog/feed') return ATOM;
+                if (u === 'https://acme.com/changelog/rss.xml') return RSS;
                 return null;
             },
         });
-        assert.deepEqual(r, { url: 'https://acme.com/blog/feed', via: 'probe' });
-        assert.equal(fetched[0], 'https://acme.com/feed', 'the soft 404 was tried and rejected');
+        assert.deepEqual(r.urls, ['https://acme.com/blog/feed', 'https://acme.com/changelog/rss.xml']);
+        assert.deepEqual(r.via, ['probe']);
     });
 
     test('nothing found means nothing written', async () => {
-        const r = await discoverFeed({ pageUrl: 'https://acme.com/', pageHtml: '', homeUrl: 'https://acme.com/', homeHtml: '', fetchText: async () => null });
-        assert.equal(r.url, undefined);
+        const r = await discoverFeeds({ pageUrl: 'https://acme.com/', pageHtml: '', homeUrl: 'https://acme.com/', homeHtml: '', fetchText: async () => null });
+        assert.deepEqual(r.urls, []);
     });
 });

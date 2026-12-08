@@ -24,11 +24,11 @@ How a link is chosen:
 4. A link found only in the page body, with no resemblance to the brand, is never used. That's how customer logos and partner links stay out.
 5. When two links tie, nothing is written and both are reported.
 
-\`rss_feed_url\` is the company's RSS or Atom feed: the one the page or homepage declares in a \`<link rel="alternate">\` tag, else a common path like \`/feed\` or \`/blog/rss.xml\`, used only when it really serves a feed. Watchers such as Lasso read it to follow the company's announcements.
+\`rss_feeds\` is a list of the company's RSS and Atom feeds, since a blog and a changelog are often separate streams: every feed the page and homepage declare in a \`<link rel="alternate">\` tag, or, when they declare none, every common path (\`/feed\`, \`/blog/rss.xml\`, \`/changelog/rss.xml\`, …) that really serves a feed. Comment, tag and author feeds are left out. Watchers such as Lasso read it to follow the company's announcements.
 
 \`zinger\` is written by a model reading the homepage's text, using the default provider in Metafetch settings (or add \`model: openai\` above \`fields:\` to pick one for this profile). It runs only when the field is empty, and only after the free fields are filled. Social links are never asked of a model, which would make them up.
 
-Edit the block below to change which fields this folder gets. Each field takes a \`platform\` (github-org, github-repo, linkedin-company, x, youtube, discord, instagram, facebook, bluesky, crunchbase) or a \`page\` value (title, description, image, favicon, site_name, type, authors, published, feed), or \`from: [model]\` with a \`describe:\` instruction (and optionally \`type: enum\` or \`type: list\` with \`values\`), and optional \`aliases\`.
+Edit the block below to change which fields this folder gets. Each field takes a \`platform\` (github-org, github-repo, linkedin-company, x, youtube, discord, instagram, facebook, bluesky, crunchbase) or a \`page\` value (title, description, image, favicon, site_name, type, authors, published, feeds), or \`from: [model]\` with a \`describe:\` instruction (and optionally \`type: enum\` or \`type: list\` with \`values\`), and optional \`aliases\`.
 
 A field can also come from a data recipe: list it in \`from:\` and name its output in \`value:\`. With a Firecrawl key in settings, uncomment the lines at the end of the block to add funding rounds (Fireround), brand colours (Firecrawl Branding), and a Firecrawl fallback for sites that refuse a plain fetch (\`from: [direct, firecrawl]\` on \`og_image\`). The README lists every recipe's outputs.
 
@@ -62,9 +62,9 @@ fields:
   og_favicon:
     page: favicon
     aliases: [favicon]
-  rss_feed_url:
-    page: feed
-    aliases: [feed_url, rss_url, atom_feed_url]
+  rss_feeds:
+    page: feeds
+    aliases: [rss_feed_url, feed_url, rss_url, atom_feed_url]
   zinger:
     from: [model]
     describe: "One punchy sentence, under 90 characters, saying what this does and for whom."

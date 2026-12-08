@@ -26,7 +26,7 @@ Full notes: [0.4.0](changelog/releases/0.4.0.md), [0.3.0](changelog/releases/0.3
 - **Nothing gets erased.** If a page has no image, title, or description, your note keeps the one it had.
 - **Better authors, cleaner text.** Apostrophes and HTML entities come through intact. Bylines are found in JSON-LD and visible author lines, and reading times are no longer stored as authors. Bot-check pages count as a failed fetch.
 - **Socials from a folder profile.** For a note under `Tooling/`, Metafetch reads the company's homepage and fills its GitHub org and repo, LinkedIn page, X, YouTube, Discord, and more. It only fills empty fields, and when the page links two equally likely profiles it writes neither.
-- **The company's RSS or Atom feed.** `rss_feed_url` (`page: feed` in a profile) is the feed the page or homepage declares, else a common path such as `/feed` or `/blog/rss.xml` that really serves RSS or Atom. Feed watchers like Lasso read it.
+- **The company's RSS and Atom feeds.** `rss_feeds` (`page: feeds` in a profile) is a list, since blog and changelog are often separate streams: every feed the page and homepage declare, or, when they declare none, every common path (`/feed`, `/blog/rss.xml`, `/changelog/rss.xml`, …) that really serves RSS or Atom. Feed watchers like Lasso read it.
 - **Books fill themselves in.** **Fetch book reference details for frontmatter** looks a book up on Open Library by title and first author, with no key and no `url` needed, and fills its ISBN-13 and ISBN-10, publisher, year, subtitle, Open Library link, and Goodreads link. Google Books joins in once you add a key.
 - **Funding rounds in the note.** **Fetch via Fireround** writes a company's rounds under `## Fundraising History` as a `json` block, exactly as they arrived, and keeps them out of your frontmatter.
 - **Any data API, for what a page doesn't say.** `from: [direct, firecrawl]` falls back to Firecrawl when a site refuses a plain fetch, and Firecrawl Branding adds colours and fonts. One Firecrawl key covers all of it, and any other JSON API is a recipe file, with its own command if you want one.
@@ -94,7 +94,7 @@ fields:
   linkedin_url:       { platform: linkedin-company }
   x_url:              { platform: x }
   og_image:           { page: image, aliases: [image] }
-  rss_feed_url:       { page: feed }
+  rss_feeds:          { page: feeds }
 ```
 ````
 
